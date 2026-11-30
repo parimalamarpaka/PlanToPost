@@ -83,7 +83,7 @@ export default function CheckinPage() {
 
   function fillSample() {
     setF({
-      followers: "42",
+      followers: String(target ?? 42),
       bestTitle: titles[0] ?? "My first travel story",
       bestViews: "1200",
       worstTitle:
