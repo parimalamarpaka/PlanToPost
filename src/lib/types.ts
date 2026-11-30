@@ -105,6 +105,7 @@ export type PostEntry = {
   original: Post;
   edited?: Post;
   regenerateCount: number;
+  photo?: string; // small JPEG data URL of the photo this post was written from
 };
 
 export type WeekEntry = {

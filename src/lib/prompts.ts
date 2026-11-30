@@ -134,3 +134,24 @@ Return this JSON shape:
   "nextWeek": { "weekSummary": "one sentence", "posts": [ ${POST_SHAPE} ] }
 }`;
 }
+
+export function photoPrompt(a: Answers, plan: Plan, week: number, current: Post, others: Post[]) {
+  return `${describeCreator(a)}
+
+${planBrief(plan)}
+
+The creator uploaded the photo above: a photo or a frame from their own footage. Rewrite this week ${week} post so it is built around what is ACTUALLY in the photo (the place, people, light, mood, small details). Describe only what you can see; if something is unclear, don't invent it. Suggest how to open the video with this shot, and use it for the thumbnail.
+
+The current version of the post:
+Title: ${current.title}
+Hook: ${current.hook}
+Pillar: ${current.pillar}
+Format: ${current.format}
+
+Other posts this week (don't duplicate them): ${others.map((o) => o.title).join("; ") || "none"}
+
+Keep the same format and pillar. Write a new title, hook, script, thumbnail text, caption, CTA and repurpose notes that use this photo.
+
+Return this JSON shape:
+${POST_SHAPE}`;
+}
