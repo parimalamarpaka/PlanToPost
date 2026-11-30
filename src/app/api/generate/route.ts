@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { generateJson } from "@/lib/claude";
-import { checkinPrompt, planPrompt, regeneratePrompt, weekPrompt } from "@/lib/prompts";
+import { checkinPrompt, photoPrompt, planPrompt, regeneratePrompt, weekPrompt } from "@/lib/prompts";
+import type { ImageInput } from "@/lib/claude";
 import { mockCheckin, mockPlan, mockPost, mockWeek } from "@/lib/mock";
 import { CheckinResultSchema, PlanSchema, PostSchema, WeekSchema } from "@/lib/types";
 import type { Answers, CheckinInput, Plan, Post } from "@/lib/types";
@@ -11,6 +12,7 @@ type Body =
   | { kind: "plan"; answers: Answers }
   | { kind: "week"; answers: Answers; plan: Plan; week: number }
   | { kind: "post"; answers: Answers; plan: Plan; week: number; current: Post; others: Post[] }
+  | { kind: "photo"; answers: Answers; plan: Plan; week: number; current: Post; others: Post[]; image: ImageInput }
   | { kind: "checkin"; answers: Answers; plan: Plan; input: CheckinInput; lastWeekPosts: Post[] };
 
 export async function POST(req: Request) {
@@ -35,6 +37,20 @@ export async function POST(req: Request) {
         return NextResponse.json(
           await generateJson(regeneratePrompt(body.answers, body.plan, body.week, body.current, body.others), PostSchema),
         );
+      case "photo": {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(body.image?.mediaType) || !body.image?.data) {
+          return NextResponse.json({ error: "Please upload a JPG, PNG or WebP photo." }, { status: 400 });
+        }
+        if (mock) return NextResponse.json({ ...mockPost(body.week), title: "Written from your photo: the golden hour bridge" });
+        return NextResponse.json(
+          await generateJson(
+            photoPrompt(body.answers, body.plan, body.week, body.current, body.others),
+            PostSchema,
+            "low",
+            body.image,
+          ),
+        );
+      }
       case "checkin":
         if (mock) return NextResponse.json(mockCheckin(body.input.week, body.plan.cadence.postsPerWeek));
         return NextResponse.json(

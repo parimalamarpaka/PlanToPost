@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import PostCard from "@/components/PostCard";
 import { ErrorBox, Loading } from "@/components/Status";
 import { getState, newId, setState, useApi, useAppState } from "@/lib/store";
+import { preparePhoto } from "@/lib/image";
 import type { Post, WeekResult } from "@/lib/types";
 
 const AUTO_WEEKS = [1, 2];
@@ -74,6 +75,32 @@ function PostsInner() {
     });
   }
 
+  async function writeFromPhoto(id: string, file: File) {
+    const s = getState();
+    const wk = s.weeks[week];
+    const target = wk?.posts.find((p) => p.id === id);
+    if (!s.answers || !s.plan || !wk || !target) return;
+    const photo = await preparePhoto(file);
+    const current = target.edited ?? target.original;
+    const others = wk.posts.filter((p) => p.id !== id).map((p) => p.edited ?? p.original);
+    const fresh = await api<Post>({
+      kind: "photo",
+      answers: s.answers,
+      plan: s.plan,
+      week,
+      current,
+      others,
+      image: { mediaType: photo.mediaType, data: photo.data },
+    });
+    updatePost(id, (p) => ({
+      ...p,
+      original: fresh,
+      edited: undefined,
+      photo: photo.preview,
+      regenerateCount: p.regenerateCount + 1,
+    }));
+  }
+
   async function regenerate(id: string) {
     const s = getState();
     const wk = s.weeks[week];
@@ -137,6 +164,7 @@ function PostsInner() {
                 onRegenerate={() => regenerate(p.id)}
                 onSave={(edited) => updatePost(p.id, (x) => ({ ...x, edited }))}
                 onReset={() => updatePost(p.id, (x) => ({ ...x, edited: undefined }))}
+                onPhoto={(file) => writeFromPhoto(p.id, file)}
               />
             ))}
           </div>

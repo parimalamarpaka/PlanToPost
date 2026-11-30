@@ -23,13 +23,21 @@ function extractJson(text: string): unknown {
   return JSON.parse(t.slice(start, end + 1));
 }
 
-async function callOnce(prompt: string, effort: "low" | "medium", withFallback: boolean) {
+export type ImageInput = { mediaType: "image/jpeg" | "image/png" | "image/webp"; data: string };
+
+async function callOnce(prompt: string, effort: "low" | "medium", withFallback: boolean, image?: ImageInput) {
+  const content = image
+    ? [
+        { type: "image" as const, source: { type: "base64" as const, media_type: image.mediaType, data: image.data } },
+        { type: "text" as const, text: prompt },
+      ]
+    : prompt;
   const base = {
     model: MODEL,
     max_tokens: 32000,
     system: SYSTEM,
     output_config: { effort },
-    messages: [{ role: "user" as const, content: prompt }],
+    messages: [{ role: "user" as const, content }],
   };
   const params = withFallback
     ? { ...base, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
@@ -48,18 +56,19 @@ export async function generateJson<T>(
   prompt: string,
   schema: z.ZodType<T>,
   effort: "low" | "medium" = "low",
+  image?: ImageInput,
 ): Promise<T> {
   let lastErr: unknown;
   let withFallback = true;
   for (let attempt = 0; attempt < 2; attempt++) {
     let text: string;
     try {
-      text = await callOnce(prompt, effort, withFallback);
+      text = await callOnce(prompt, effort, withFallback, image);
     } catch (e) {
       // If the fallback option isn't accepted on this account, retry without it.
       if (withFallback && e instanceof Anthropic.BadRequestError && /fallback/i.test(e.message)) {
         withFallback = false;
-        text = await callOnce(prompt, effort, false);
+        text = await callOnce(prompt, effort, false, image);
       } else {
         throw e;
       }

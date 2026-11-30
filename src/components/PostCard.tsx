@@ -47,12 +47,14 @@ export default function PostCard({
   onRegenerate,
   onSave,
   onReset,
+  onPhoto,
 }: {
   entry: PostEntry;
   index: number;
   onRegenerate: () => Promise<void>;
   onSave: (p: Post) => void;
   onReset: () => void;
+  onPhoto: (file: File) => Promise<void>;
 }) {
   const post = entry.edited ?? entry.original;
   const [editing, setEditing] = useState(false);
@@ -68,6 +70,23 @@ export default function PostCard({
       setTimeout(() => setCopied(false), 1800);
     } catch {
       setErr("Couldn't copy. Select the text and copy it by hand.");
+    }
+  }
+
+  const [photoBusy, setPhotoBusy] = useState(false);
+  async function addPhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoBusy(true);
+    setBusy(true);
+    setErr("");
+    try {
+      await onPhoto(file);
+      setEditing(false);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't use that photo. Try again.");
+    } finally {
+      setPhotoBusy(false);
+      setBusy(false);
     }
   }
 
@@ -100,6 +119,7 @@ export default function PostCard({
             Version {entry.regenerateCount + 1}
           </span>
         )}
+        {entry.photo && <span className="chip">Written from your photo</span>}
       </div>
 
       {editing ? (
@@ -176,9 +196,19 @@ export default function PostCard({
         </div>
       ) : (
         <>
-          <h3 className="text-xl font-extrabold leading-snug lg:text-2xl">
-            {post.title}
-          </h3>
+          <div className="flex items-start gap-4">
+            {entry.photo && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={entry.photo}
+                alt="Your uploaded photo"
+                className="h-20 w-28 shrink-0 rounded-xl object-cover lg:h-28 lg:w-40"
+              />
+            )}
+            <h3 className="text-xl font-extrabold leading-snug lg:text-2xl">
+              {post.title}
+            </h3>
+          </div>
           <div className="mt-4 grid gap-6 lg:grid-cols-[3fr_2fr]">
             <dl className="space-y-3">
               {FIELDS.filter((f) => f.key === "hook" || f.key === "script").map(
@@ -247,8 +277,23 @@ export default function PostCard({
             onClick={regenerate}
             disabled={busy}
           >
-            {busy ? "Writing a new version..." : "Regenerate"}
+            {busy && !photoBusy ? "Writing a new version..." : "Regenerate"}
           </button>
+          <label
+            className={`btn btn-ghost btn-sm cursor-pointer ${busy ? "pointer-events-none opacity-50" : ""}`}
+          >
+            {photoBusy ? "Reading your photo..." : entry.photo ? "Use a different photo" : "Add a photo"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              disabled={busy}
+              onChange={(e) => {
+                addPhoto(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => {
