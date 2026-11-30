@@ -128,7 +128,7 @@ function PostsInner() {
               <p className="mt-1 text-sm text-accent-dark">Rewritten after your week {week - 1} check-in.</p>
             )}
           </div>
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="space-y-6">
             {entry.posts.map((p, i) => (
               <PostCard
                 key={p.id + p.regenerateCount}
